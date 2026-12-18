@@ -1,0 +1,641 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>野餐尋寶</title>
+<script>
+/* ★★★ 請將下面呢行換成你嘅 Apps Script「網頁應用程式網址」（以 /exec 結尾）★★★ */
+window.API_URL = https://script.google.com/macros/s/AKfycbyURu-6qgAjQdlom0cEjyaP8WefBxr4heW49PqhcDYgSiKDSonCN7TEeRTTdYUSiayP/exec;
+</script>
+<script>
+/* 診斷用：最先執行。就算主程式有語法錯誤，都會喺畫面顯示原因 */
+window.__ok = false;
+window.onerror = function (msg, src, line) {
+  var a = document.getElementById('app');
+  if (a) a.innerHTML = '<p style="padding:16px;color:#b3382c;font-weight:700">頁面出錯：' +
+    String(msg).replace(/</g, '&lt;') + '（第 ' + line + ' 行）<br>請截圖。</p>';
+};
+setTimeout(function () {
+  if (!window.__ok) {
+    var a = document.getElementById('app');
+    if (a) a.innerHTML = '<p style="padding:16px;color:#b3382c;font-weight:700">主程式冇成功載入。請確認 index.html 上傳得完整，最後一行係 &lt;/html&gt;。</p>';
+  }
+}, 4000);
+</script>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --paper: #f4eedf;
+    --card: #fffdf6;
+    --ink: #2b2118;
+    --red: #b3382c;
+    --green: #3f6b3a;
+    --mustard: #b98722;
+    --mute: #7a6c5d;
+    --line: #cfc3aa;
+    --serif: "Noto Serif TC", "Songti TC", "PMingLiU", "Source Han Serif TC", serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body { font-family: "PingFang HK", "Microsoft JhengHei", "Noto Sans TC", system-ui, sans-serif;
+         background: var(--paper); color: var(--ink); line-height: 1.55; -webkit-text-size-adjust: 100%; }
+
+  /* 野餐枱布橫幅 */
+  .mast { height: 78px; display: flex; align-items: flex-end; padding: 0 max(16px, calc(50% - 280px));
+          background-color: #fbf6ea;
+          background-image: linear-gradient(90deg, rgba(179,56,44,.5) 50%, transparent 50%),
+                            linear-gradient(rgba(179,56,44,.5) 50%, transparent 50%);
+          background-size: 28px 28px; border-bottom: 3px solid var(--ink); }
+  .mast span { background: var(--paper); border: 3px solid var(--ink); border-bottom: 0;
+               padding: 5px 18px 3px; font-family: var(--serif); font-size: 26px; font-weight: 700; letter-spacing: .08em; }
+
+  #app { max-width: 560px; margin: 0 auto; padding: 20px 16px 72px; }
+  h2 { font-family: var(--serif); font-size: 21px; margin: 0 0 10px; }
+  p { margin: 0 0 12px; }
+  .mute { color: var(--mute); font-size: 14px; }
+  .mono { font-family: ui-monospace, Menlo, Consolas, monospace; }
+
+  .f { display: block; margin: 0 0 14px; }
+  .f > span { display: block; font-size: 14px; font-weight: 700; margin-bottom: 4px; }
+  input[type=text], input[type=password], input[type=number] {
+    width: 100%; font: inherit; font-size: 17px; padding: 10px 12px;
+    border: 1.5px solid var(--ink); border-radius: 3px; background: #fff; color: var(--ink); }
+  input:focus-visible, button:focus-visible { outline: 3px solid var(--mustard); outline-offset: 1px; }
+
+  .btn { display: inline-block; font: inherit; font-weight: 700; font-size: 16px; padding: 11px 18px;
+         border: 1.5px solid var(--red); border-radius: 3px; background: var(--red); color: #fff;
+         cursor: pointer; text-align: center; }
+  .btn:active { opacity: .85; }
+  .btn.block { display: block; width: 100%; }
+  .btn.line { background: transparent; color: var(--ink); border-color: var(--ink); }
+  .btn.warn { background: transparent; color: var(--red); }
+  .btn.small { font-size: 14px; padding: 6px 12px; }
+
+  .sheet { background: var(--card); border: 1px solid var(--line); padding: 14px 16px; margin-bottom: 14px; }
+  .top { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+  .top b { font-family: var(--serif); font-size: 22px; }
+  .boxes { display: flex; gap: 6px; margin: 0 0 18px; align-items: center; }
+  .boxes i { width: 22px; height: 22px; border: 2px solid var(--ink); background: #fff; display: block; }
+  .boxes i.on { background: var(--green); }
+  .boxes i.wait { background: var(--mustard); }
+  .boxes span { margin-left: 6px; font-size: 14px; color: var(--mute); }
+
+  .clue-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+  .clue-head b { font-family: var(--serif); font-size: 18px; }
+  .stamp { display: inline-block; font-family: var(--serif); font-weight: 700; font-size: 15px;
+           padding: 1px 10px; border: 2px solid currentColor; letter-spacing: .12em; transform: rotate(-4deg); }
+  .stamp.approved { color: var(--green); }
+  .stamp.pending { color: var(--mustard); }
+  .stamp.rejected { color: var(--red); }
+  .stamp.none { color: var(--mute); border-style: dashed; }
+  .photo { display: block; width: 100%; height: auto; border: 1px solid var(--ink); background: #e8e0cc; }
+  .caption { margin: 8px 0 0; font-size: 15px; }
+  .mine { display: flex; gap: 12px; align-items: center; margin: 12px 0 0; padding-top: 12px; border-top: 1px dashed var(--line); }
+  .mine img { width: 64px; height: 64px; object-fit: cover; border: 1px solid var(--ink); }
+  .note { color: var(--red); font-weight: 700; margin: 10px 0 0; }
+  .act { margin-top: 14px; }
+  .done { border: 3px double var(--green); background: var(--card); padding: 16px; margin-bottom: 18px; text-align: center; }
+  .done h2 { color: var(--green); margin: 0 0 4px; font-size: 24px; }
+
+  .tabs { display: flex; border-bottom: 2px solid var(--ink); margin: 0 0 16px; }
+  .tabs button { font: inherit; font-weight: 700; padding: 9px 16px; border: 1.5px solid transparent; border-bottom: 0;
+                 background: transparent; color: var(--mute); cursor: pointer; }
+  .tabs button.on { background: var(--card); color: var(--ink); border-color: var(--ink); margin-bottom: -2px; }
+
+  .head { display: flex; align-items: center; gap: 12px; cursor: pointer; }
+  .rank { font-family: var(--serif); font-weight: 700; font-size: 22px; width: 26px; color: var(--mute); }
+  .grow { flex: 1; min-width: 0; }
+  .grow b { display: block; word-break: break-all; }
+  .detail { margin-top: 12px; padding-top: 4px; border-top: 1px solid var(--line); }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 12px 0 6px; }
+  .pair figure { margin: 0; }
+  .pair img { width: 100%; height: auto; display: block; border: 1px solid var(--ink); }
+  .pair figcaption { font-size: 13px; color: var(--mute); margin-top: 3px; }
+  .empty { padding: 28px 0; text-align: center; color: var(--mute); border: 1.5px dashed var(--line); font-size: 14px; }
+  .btns { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+  .urow { display: flex; align-items: center; gap: 10px; }
+  .editbox { margin-top: 14px; padding-top: 14px; border-top: 1px dashed var(--line); }
+  .pinrow { display: flex; gap: 8px; align-items: flex-end; }
+  .pinrow .f { flex: 1; margin: 0; }
+  .tgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .tgrid .sheet { margin: 0; padding: 8px; }
+  .tgrid img { width: 100%; height: auto; display: block; border: 1px solid var(--ink); margin-bottom: 6px; }
+
+  #overlay, #modal { position: fixed; top: 0; left: 0; right: 0; bottom: 0; display: none; z-index: 50; }
+  #overlay { background: rgba(43,33,24,.72); align-items: center; justify-content: center; color: #fff; font-weight: 700; font-size: 18px; }
+  #modal { background: rgba(0,0,0,.92); align-items: center; justify-content: center; padding: 12px; }
+  #modal img { max-width: 100%; max-height: 100%; }
+  #toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--ink); color: #fff;
+           padding: 11px 18px; border-radius: 3px; display: none; z-index: 60; max-width: 90%; }
+  .err { color: var(--red); font-weight: 700; margin: 0 0 12px; }
+</style>
+</head>
+<body>
+<div class="mast"><span>野餐尋寶</span></div>
+<div id="app"><p style="padding:24px 0;font-weight:700">載入中…</p></div>
+<script>document.getElementById('app').firstChild.textContent = '載入中…（腳本已啟動）';</script>
+<div id="overlay"><span id="ovmsg">處理緊…</span></div>
+<div id="modal"><img id="modalimg" alt=""></div>
+<div id="toast"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ========== 基本工具 ========== */
+  var app = document.getElementById('app');
+  var creds = null;        // 登入資料 {u, p}（玩家同管理員都用呢個）
+  var pollTimer = null;
+  var busyNow = false;
+
+  var STATUS = { none: '未影', pending: '待審', approved: '通過', rejected: '重影' };
+
+  function $(id) { return document.getElementById(id); }
+
+  /* 建立元素：el('div', {class:'x', text:'文字', onclick:fn}, [子元素...]) */
+  function el(tag, attrs, kids) {
+    var n = document.createElement(tag);
+    var k, v;
+    if (attrs) {
+      for (k in attrs) {
+        v = attrs[k];
+        if (v === null || v === undefined || v === false) continue;
+        if (k === 'class') n.className = v;
+        else if (k === 'text') n.textContent = v;
+        else if (k === 'value') n.value = v;
+        else if (k.slice(0, 2) === 'on') n[k] = v;
+        else if (v === true) n.setAttribute(k, '');
+        else n.setAttribute(k, v);
+      }
+    }
+    (kids || []).forEach(function (c) {
+      if (c === null || c === undefined || c === false) return;
+      n.appendChild(typeof c === 'string' ? document.createTextNode(c) : c);
+    });
+    return n;
+  }
+
+  function field(label, input) {
+    return el('label', { class: 'f' }, [el('span', { text: label }), input]);
+  }
+
+  function show(nodes) {
+    app.innerHTML = '';
+    nodes.forEach(function (n) { if (n) app.appendChild(n); });
+    window.scrollTo(0, 0);
+  }
+
+  /* 呼叫後台（Code.gs）：用 fetch 以 POST 傳送，唔使經 Google 嘅登入頁面 */
+  function call(fn, args, ok, fail) {
+    function onErr(m) { if (fail) fail(m); else { busy(false); toast(m); } }
+    var url = window.API_URL;
+    if (!url || url.indexOf('PASTE_') === 0) { onErr('未設定後台網址（API_URL）'); return; }
+    fetch(url, { method: 'POST', body: JSON.stringify({ fn: fn, args: args }) })
+      .then(function (r) { return r.text(); })
+      .then(function (t) {
+        var d;
+        try { d = JSON.parse(t); } catch (e) { throw new Error('後台回應不正確，請確認部署網址同版本'); }
+        if (d.error) onErr(d.error); else if (ok) ok(d.result);
+      })
+      .catch(function (e) { onErr(e && e.message ? e.message : '連線失敗，請檢查網絡'); });
+  }
+  /* 管理員專用：自動帶上帳號同密碼 */
+  function A(fn, extra, ok, fail) {
+    call(fn, [creds.u, creds.p].concat(extra || []), ok, fail);
+  }
+
+  function busy(on, msg) {
+    busyNow = on;
+    $('ovmsg').textContent = msg || '處理緊…';
+    $('overlay').style.display = on ? 'flex' : 'none';
+  }
+  function toast(m) {
+    var t = $('toast');
+    t.textContent = m; t.style.display = 'block';
+    clearTimeout(t._h);
+    t._h = setTimeout(function () { t.style.display = 'none'; }, 3200);
+  }
+  function showImg(src) {
+    if (!src) return;
+    $('modalimg').src = src;
+    $('modal').style.display = 'flex';
+  }
+  $('modal').onclick = function () { this.style.display = 'none'; };
+
+  function store(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  function load(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }
+  function clearPoll() { if (pollTimer) { clearInterval(pollTimer); pollTimer = null; } }
+  function hhmm(ms) {
+    if (!ms) return '';
+    var d = new Date(ms);
+    return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
+  }
+  function randomPin() { return ('000' + Math.floor(Math.random() * 10000)).slice(-4); }
+
+  /* 喺瀏覽器縮細相片，慳流量 */
+  function resize(file, max, q, ok, fail) {
+    var img = new Image();
+    var url = URL.createObjectURL(file);
+    img.onload = function () {
+      var k = Math.min(1, max / Math.max(img.width, img.height));
+      var c = document.createElement('canvas');
+      c.width = Math.round(img.width * k);
+      c.height = Math.round(img.height * k);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      ok(c.toDataURL('image/jpeg', q));
+    };
+    img.onerror = function () { fail('讀取相片失敗，請再試'); };
+    img.src = url;
+  }
+
+  function logout() {
+    clearPoll();
+    creds = null;
+    store('ph_p', '');
+    viewLogin();
+  }
+
+  /* ========== 登入（玩家同管理員共用一個入口） ========== */
+
+  function viewLogin(err) {
+    clearPoll();
+    var u = el('input', { type: 'text', autocapitalize: 'none', autocomplete: 'username' });
+    u.value = load('ph_u');
+    var p = el('input', { type: 'password', autocomplete: 'current-password' });
+    function go() { doLogin(u.value.trim(), p.value.trim()); }
+    p.onkeydown = function (e) { if (e.key === 'Enter') go(); };
+    show([
+      el('h2', { text: '登入' }),
+      el('p', { class: 'mute', text: '用主持人派俾你嘅帳號同密碼登入。' }),
+      err ? el('p', { class: 'err', text: err }) : null,
+      el('div', { class: 'sheet' }, [
+        field('帳號', u),
+        field('密碼', p),
+        el('button', { class: 'btn block', text: '登入', onclick: go })
+      ])
+    ]);
+  }
+
+  function doLogin(u, p) {
+    if (!u || !p) return;
+    busy(true, '登入中…');
+    call('login', [u, p], function (r) {
+      creds = { u: u, p: p };
+      store('ph_u', u); store('ph_p', p);
+      route(r, function () { busy(false); }, function (m) { busy(false); creds = null; viewLogin(m); });
+    }, function (m) { busy(false); viewLogin(m); });
+  }
+
+  /* 按身分分流：管理員去管理畫面，玩家去尋寶畫面 */
+  function route(r, done, fail) {
+    if (r.role === 'admin') { adminTab('prog'); if (done) done(); }
+    else loadPlayer(done, fail);
+  }
+
+  /* ========== 玩家畫面 ========== */
+
+  function loadPlayer(done, fail) {
+    A('getMyState', [], function (s) {
+      renderPlayer(s);
+      if (!pollTimer) {
+        pollTimer = setInterval(function () {
+          if (busyNow || !creds) return;
+          A('getMyState', [], renderPlayer, function () {});
+        }, 30000);
+      }
+      if (done) done();
+    }, function (m) { if (fail) fail(m); else { if (done) done(); toast(m); } });
+  }
+
+  function renderPlayer(s) {
+    var total = s.items.length;
+    var ok = s.items.filter(function (i) { return i.status === 'approved'; }).length;
+    var nodes = [];
+
+    nodes.push(el('div', { class: 'top' }, [
+      el('b', { text: s.name }),
+      el('button', { class: 'btn line small', text: '登出', onclick: logout })
+    ]));
+
+    var boxes = s.items.map(function (i) {
+      return el('i', { class: i.status === 'approved' ? 'on' : (i.status === 'pending' ? 'wait' : '') });
+    });
+    boxes.push(el('span', { text: '已通過 ' + ok + ' / ' + total }));
+    nodes.push(el('div', { class: 'boxes' }, boxes));
+
+    if (total && ok === total) {
+      nodes.push(el('div', { class: 'done' }, [
+        el('h2', { text: '全部搵齊' }),
+        el('p', { style: 'margin:0', text: '去搵主持人領獎。' })
+      ]));
+    }
+
+    s.items.forEach(function (i, idx) {
+      var photo = el('img', { class: 'photo', src: i.image, alt: '目標相片' });
+      photo.onclick = function () { showImg(i.image); };
+      var sec = el('section', { class: 'sheet' }, [
+        el('div', { class: 'clue-head' }, [
+          el('b', { text: '第 ' + (idx + 1) + ' 張' }),
+          el('span', { class: 'stamp ' + i.status, text: STATUS[i.status] })
+        ]),
+        photo,
+        el('p', { class: 'caption', text: i.label || '搵到呢個地方或物件，影一張相。' })
+      ]);
+      if (i.thumb) {
+        sec.appendChild(el('div', { class: 'mine' }, [
+          el('img', { src: i.thumb, alt: '我影嘅相' }),
+          el('span', { class: 'mute', text: '我影嘅相' })
+        ]));
+      }
+      if (i.status === 'rejected' && i.note) {
+        sec.appendChild(el('p', { class: 'note', text: '主持人話：' + i.note }));
+      }
+      if (i.status !== 'approved') {
+        var input = el('input', { type: 'file', accept: 'image/*', capture: 'environment', hidden: true });
+        input.onchange = function () { upload(input, i.id); };
+        sec.appendChild(el('div', { class: 'act' }, [
+          el('label', { class: 'btn block' + (i.status === 'none' ? '' : ' line') }, [
+            input, i.status === 'none' ? '影相' : '重新影'
+          ])
+        ]));
+      }
+      nodes.push(sec);
+    });
+
+    nodes.push(el('button', {
+      class: 'btn line block', text: '重新整理',
+      onclick: function () { busy(true, '更新中…'); loadPlayer(function () { busy(false); }); }
+    }));
+    show(nodes);
+  }
+
+  function upload(input, targetId) {
+    var f = input.files[0];
+    if (!f) return;
+    function fail(m) { busy(false); toast(m); }
+    busy(true, '壓縮相片…');
+    resize(f, 1280, 0.8, function (full) {
+      resize(f, 320, 0.7, function (thumb) {
+        $('ovmsg').textContent = '上傳緊，請唔好關閉頁面…';
+        A('submitPhoto', [targetId, full, thumb], function () {
+          loadPlayer(function () { busy(false); toast('已上傳，等主持人審核'); });
+        }, fail);
+      }, fail);
+    }, fail);
+  }
+
+  /* ========== 管理員畫面 ========== */
+
+  function adminShell(tab, bodyNodes) {
+    function tabBtn(key, label) {
+      return el('button', { class: tab === key ? 'on' : '', text: label, onclick: function () { adminTab(key); } });
+    }
+    var nodes = [
+      el('div', { class: 'top' }, [
+        el('b', { text: '管理員' }),
+        el('button', { class: 'btn line small', text: '登出', onclick: logout })
+      ]),
+      el('div', { class: 'tabs' }, [tabBtn('prog', '進度'), tabBtn('tg', '目標相片'), tabBtn('acc', '帳號')])
+    ];
+    show(nodes.concat(bodyNodes));
+    busy(false);
+  }
+
+  function adminTab(tab) {
+    busy(true);
+    if (tab === 'prog') adminProgress();
+    else if (tab === 'tg') adminTargets();
+    else adminAccounts();
+  }
+
+  /* --- 進度 --- */
+  function adminProgress() {
+    A('adminOverview', [], function (list) {
+      var body = [el('button', { class: 'btn line block', text: '重新整理', style: 'margin-bottom:14px', onclick: function () { adminTab('prog'); } })];
+      if (!list.length) body.push(el('p', { class: 'mute', text: '未有玩家帳號，去「帳號」分頁建立。' }));
+      list.forEach(function (p, idx) {
+        var detail = el('div', { class: 'detail', hidden: true });
+        var sub = p.assigned ? ('通過 ' + p.approved + ' / ' + p.assigned) : '未登入';
+        if (p.finishedAt) sub += ' · ' + hhmm(p.finishedAt) + ' 完成';
+        var head = el('div', { class: 'head' }, [
+          el('span', { class: 'rank', text: String(idx + 1) }),
+          el('div', { class: 'grow' }, [el('b', { text: p.name }), el('span', { class: 'mute', text: sub })]),
+          p.pending ? el('span', { class: 'stamp pending', text: p.pending + ' 張待審' }) : null
+        ]);
+        head.onclick = function () {
+          if (!detail.hasAttribute('hidden')) { detail.setAttribute('hidden', ''); return; }
+          busy(true);
+          fillPlayer(detail, p.username, function () { detail.removeAttribute('hidden'); busy(false); });
+        };
+        body.push(el('div', { class: 'sheet' }, [head, detail]));
+      });
+      adminShell('prog', body);
+    });
+  }
+
+  function fillPlayer(box, username, done) {
+    function fail(m) { busy(false); toast(m); }
+    A('adminPlayer', [username], function (items) {
+      box.innerHTML = '';
+      if (!items.length) box.appendChild(el('p', { class: 'mute', style: 'margin-top:10px', text: '呢位玩家仲未登入，未有派相。' }));
+      items.forEach(function (i) {
+        var right;
+        if (i.thumb) {
+          var im = el('img', { src: i.thumb, alt: '玩家相片' });
+          im.onclick = function () {
+            busy(true, '載入大圖…');
+            A('adminFullPhoto', [i.subId], function (d) { busy(false); showImg(d); }, fail);
+          };
+          right = el('figure', null, [im, el('figcaption', { text: STATUS[i.status] + ' · ' + hhmm(i.at) + '（㩒相睇大圖）' })]);
+        } else {
+          right = el('figure', null, [el('div', { class: 'empty', text: '未影' })]);
+        }
+        var left = el('figure', null, [
+          el('img', { src: i.image, alt: '目標' }),
+          el('figcaption', { text: '目標' + (i.label ? '：' + i.label : '') })
+        ]);
+        box.appendChild(el('div', { class: 'pair' }, [left, right]));
+        if (i.note) box.appendChild(el('p', { class: 'mute', text: '備註：' + i.note }));
+        if (i.subId) {
+          box.appendChild(el('div', { class: 'btns', style: 'margin-bottom:14px' }, [
+            el('button', { class: 'btn small', text: '通過', onclick: function () { review(i.subId, 'approved', ''); } }),
+            el('button', { class: 'btn warn small', text: '唔通過', onclick: function () {
+              var note = prompt('邊度有問題？（可留空，玩家會睇到）');
+              if (note === null) return;
+              review(i.subId, 'rejected', note);
+            } })
+          ]));
+        }
+      });
+      if (done) done();
+    }, fail);
+
+    function review(subId, status, note) {
+      busy(true);
+      A('adminReview', [subId, status, note], function () {
+        fillPlayer(box, username, function () { busy(false); toast(status === 'approved' ? '已通過' : '已退回'); });
+      }, fail);
+    }
+  }
+
+  /* --- 目標相片 --- */
+  function adminTargets() {
+    A('adminListTargets', [], function (list) {
+      var label = el('input', { type: 'text', placeholder: '例如：大樹下（可留空）' });
+      var file = el('input', { type: 'file', accept: 'image/*', multiple: true, hidden: true });
+      file.onchange = function () {
+        var files = Array.prototype.slice.call(file.files);
+        if (!files.length) return;
+        var text = files.length === 1 ? label.value.trim() : '';
+        var n = 0;
+        function fail(m) { busy(false); toast(m); }
+        function next() {
+          if (n >= files.length) { adminTab('tg'); return; }
+          busy(true, '上傳中 ' + (n + 1) + ' / ' + files.length);
+          resize(files[n], 800, 0.8, function (data) {
+            A('adminAddTarget', [text, data], function () { n++; next(); }, fail);
+          }, fail);
+        }
+        next();
+      };
+      var body = [
+        el('div', { class: 'sheet' }, [
+          el('p', { class: 'mute', text: '上傳玩家要搵嘅地方或物件。每位玩家會由呢批相入面隨機抽 4 張，建議上傳多過 4 張。' }),
+          field('提示文字（只上傳一張時使用）', label),
+          el('label', { class: 'btn block' }, [file, '選擇相片上傳'])
+        ])
+      ];
+      if (list.length) {
+        body.push(el('div', { class: 'tgrid' }, list.map(function (t) {
+          return el('div', { class: 'sheet' }, [
+            el('img', { src: t.image, alt: '' }),
+            el('div', { class: 'mute', style: 'min-height:20px', text: t.label }),
+            el('button', { class: 'btn warn small block', text: '下架', onclick: function () {
+              if (!confirm('下架後唔會再抽到呢張（已抽到嘅玩家保留）。確定？')) return;
+              busy(true);
+              A('adminRemoveTarget', [t.id], function () { adminTab('tg'); });
+            } })
+          ]);
+        })));
+      }
+      body.push(el('p', { class: 'mute', style: 'margin-top:14px', text: '目前 ' + list.length + ' 張' }));
+      adminShell('tg', body);
+    });
+  }
+
+  /* --- 帳號管理 --- */
+  function adminAccounts() {
+    A('adminListUsers', [], function (list) {
+      var body = [];
+
+      /* 新增單一帳號 */
+      var nu = el('input', { type: 'text', autocapitalize: 'none' });
+      var nn = el('input', { type: 'text' });
+      var np = el('input', { type: 'text' });
+      np.value = randomPin();
+      body.push(el('div', { class: 'sheet' }, [
+        el('h2', { text: '新增帳號' }),
+        field('帳號', nu), field('顯示名稱', nn), field('密碼', np),
+        el('button', { class: 'btn block', text: '新增', onclick: function () {
+          busy(true);
+          A('adminAddUser', [nu.value, nn.value, np.value], function () { toast('已新增'); adminTab('acc'); });
+        } })
+      ]));
+
+      /* 一次建立多個 */
+      var count = el('input', { type: 'number', min: '1', max: '50' });
+      count.value = '16';
+      body.push(el('div', { class: 'sheet' }, [
+        el('h2', { text: '一次建立多個玩家帳號' }),
+        el('p', { class: 'mute', text: '帳號會係 player01、player02…，密碼自動隨機產生。' }),
+        field('數量', count),
+        el('button', { class: 'btn line block', text: '建立', onclick: function () {
+          var n = parseInt(count.value, 10);
+          if (!n || n < 1) return;
+          busy(true);
+          A('adminCreatePlayers', [n], function () { toast('已建立'); adminTab('acc'); });
+        } })
+      ]));
+
+      body.push(el('h2', { text: '所有帳號（' + list.length + '）', style: 'margin-top:22px' }));
+      list.forEach(function (x) { body.push(userCard(x)); });
+      adminShell('acc', body);
+    });
+  }
+
+  function userCard(x) {
+    var panel = el('div', { class: 'editbox', hidden: true });
+    var iName = el('input', { type: 'text' });
+    var iUser = el('input', { type: 'text', autocapitalize: 'none' });
+    var iPin = el('input', { type: 'text' });
+    iName.value = x.name; iUser.value = x.username; iPin.value = x.pin;
+
+    panel.appendChild(field('顯示名稱', iName));
+    panel.appendChild(field('帳號', iUser));
+    panel.appendChild(el('div', { class: 'pinrow' }, [
+      field('密碼', iPin),
+      el('button', { class: 'btn line', text: '隨機', onclick: function () { iPin.value = randomPin(); } })
+    ]));
+    panel.appendChild(el('div', { class: 'btns' }, [
+      el('button', { class: 'btn small', text: '儲存', onclick: function () {
+        busy(true);
+        A('adminUpdateUser', [x.username, iUser.value, iName.value, iPin.value], function (r) {
+          if (x.username === creds.u) {              // 改咗自己（管理員）嘅登入資料
+            creds.u = r.username; creds.p = r.pin;
+            store('ph_u', creds.u); store('ph_p', creds.p);
+          }
+          toast('已儲存');
+          adminTab('acc');
+        });
+      } }),
+      el('button', { class: 'btn line small', text: '取消', onclick: function () { panel.setAttribute('hidden', ''); } })
+    ]));
+
+    var btns = [
+      el('button', { class: 'btn line small', text: '編輯', onclick: function () {
+        if (panel.hasAttribute('hidden')) panel.removeAttribute('hidden'); else panel.setAttribute('hidden', '');
+      } })
+    ];
+    if (x.role !== 'admin') {
+      btns.push(el('button', { class: 'btn line small', text: '重設相片', onclick: function () {
+        if (!confirm('會清走「' + x.name + '」嘅相片同抽籤，下次登入重新抽。確定？')) return;
+        busy(true);
+        A('adminResetPlayer', [x.username], function () { busy(false); toast('已重設'); });
+      } }));
+      btns.push(el('button', { class: 'btn warn small', text: '刪除', onclick: function () {
+        if (!confirm('確定刪除「' + x.name + '」？連同佢嘅相片都會刪除，唔可以還原。')) return;
+        busy(true);
+        A('adminDeleteUser', [x.username], function () { toast('已刪除'); adminTab('acc'); });
+      } }));
+    }
+
+    return el('div', { class: 'sheet' }, [
+      el('div', { class: 'urow' }, [
+        el('div', { class: 'grow' }, [
+          el('b', { text: x.name + (x.role === 'admin' ? '（管理員）' : '') }),
+          el('span', { class: 'mute mono', text: x.username + ' / ' + x.pin })
+        ])
+      ]),
+      el('div', { class: 'btns' }, btns),
+      panel
+    ]);
+  }
+
+  /* ========== 啟動 ========== */
+  window.__ok = true;
+  var u0 = load('ph_u'), p0 = load('ph_p');
+  if (u0 && p0) {
+    busy(true, '登入中…');
+    call('login', [u0, p0], function (r) {
+      creds = { u: u0, p: p0 };
+      route(r, function () { busy(false); }, function () { busy(false); creds = null; viewLogin(); });
+    }, function () { busy(false); viewLogin(); });
+  } else {
+    viewLogin();
+  }
+})();
+</script>
+</body>
+</html>
